@@ -48,18 +48,19 @@ A JSON array of all listed companies. Updated weekly.
 | `nmc` | number | Circulating market cap (CNY × 1000) |
 | `turnoverratio` | number | Turnover ratio (%) |
 
-**Total listed companies: 5,568** — see [companies.md](companies.md) for the full list.
+**Total companies: 5,685** — 5,659 listed and 26 delisted ones, which keep their last known details. See
+[companies.md](companies.md) for the list.
 
 **Stock types:**
 
 | stock_type | Description | Count |
 |---|---|---|
-| `sh_a` | Shanghai A-shares (上交所A股) | 1,703 |
-| `sz_a` | Shenzhen A-shares (深交所A股) | 2,884 |
+| `sh_a` | Shanghai A-shares (上交所A股) | 1,711 |
+| `sz_a` | Shenzhen A-shares (深交所A股), including ChiNext (创业板) | 2,916 |
 | `sh_b` | Shanghai B-shares (上交所B股) | 41 |
 | `sz_b` | Shenzhen B-shares (深交所B股) | 38 |
-| `kcb` | STAR Market / Sci-Tech Innovation Board (科创板) | 604 |
-| `hs_bjs` | Beijing Stock Exchange (北交所) | 298 |
+| `kcb` | STAR Market / Sci-Tech Innovation Board (科创板) | 621 |
+| `hs_bjs` | Beijing Stock Exchange (北交所) | 358 |
 
 **Example entries:**
 
@@ -138,17 +139,37 @@ symbol, date, open, close, high, low, volume, amount
 | `high` | Daily high (CNY) |
 | `low` | Daily low (CNY) |
 | `volume` | Total shares traded |
-| `amount` | Total turnover (CNY) |
+| `amount` | Total turnover (CNY). **Can be empty**, see below |
 
-**Example** (`stock_price_2026_03_11.csv`):
+**Example** (`stock_price_2026_12_02.csv`):
 
 ```
-sh600000,2026-03-11,9.97,10.07,10.09,9.85,62853742,625372487.23
-sz000001,2026-03-11,10.82,10.85,10.91,10.76,104882300,1137291048.5
-sz000002,2026-03-11,4.64,4.66,4.69,4.61,87345200,406852341.8
-sh688001,2026-03-11,37.1,37.28,37.85,36.9,5923100,221847320.4
-bj920000,2026-03-11,17.9,18.07,18.2,17.87,413986,7453468
+sh600000,2026-12-02,10.17,10.26,10.38,10.1,72897662,748614859.3062
+sz000001,2026-12-02,12.11,12.11,12.16,12.04,121681861,1472524023.8137
+sz000002,2026-12-02,3.12,3.09,3.13,3.02,447728167,1373994550.9469
+sh688001,2026-12-02,37.4,38,38.97,37.37,7069480,269587770.7839
+bj920000,2026-12-02,9.96,10.12,10.23,9.96,463181,
 ```
+
+### Notes on the data
+
+* **Source.** Daily bars from Sina Finance, as Sina reports them: this project applies no adjustment for splits
+  or dividends. Days without trading (weekends, Chinese public holidays) have no file, and a company that did not
+  trade on a day has no row.
+* **`amount` can be empty.** Sina only provides turnover through its 5-minute bars, which go back about 31
+  trading days. Where those bars do not cover the whole day, `amount` is left empty, not zero:
+  * every row from 2026-03-11 to 2026-10-20, because Sina no longer has the 5-minute bars for that period;
+  * a few percent of the rows on later days: about a third of the Beijing Stock Exchange rows and 1-2% of the
+    Shanghai ones, where the 5-minute volumes do not add up to the daily volume.
+
+  Read it as a missing value: pandas gives `NaN` for an empty field.
+* **Repaired history.** The files from 2026-03-11 to 2026-06-05 were first built from incomplete data, so many rows
+  had only part of the day's volume and an early close. They were replaced from Sina's daily bars on 2026-12-02,
+  except 843 rows of 26 delisted companies that Sina no longer serves; those may still be incomplete. The files
+  before 2026-03-11 were checked against the daily bars (about 95% of rows match exactly, the rest within rounding)
+  and left as they were.
+* **Later corrections.** Each daily update re-downloads the last week, so a row can change shortly after it is first
+  written, for example when the closing-auction volume is added.
 
 ---
 
@@ -207,7 +228,8 @@ const lines = fs.readFileSync(
 const prices = lines.map(line => {
   const [symbol, date, open, close, high, low, volume, amount] = line.split(',');
   return { symbol, date, open: +open, close: +close,
-           high: +high, low: +low, volume: +volume, amount: +amount };
+           high: +high, low: +low, volume: +volume,
+           amount: amount === '' ? null : +amount };  // amount can be empty
 });
 
 console.log(prices.slice(0, 5));
